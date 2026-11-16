@@ -389,12 +389,13 @@ internalClass$set("public", "get_spectra_data", function()
 		if (!is.null(quantParams$cmpdlist)) PL <- PL[PL[,1] %in% quantParams$cmpdlist, , drop=F]
 		n <- nrow(PL)
 		M <- matrix(rep(0,n*4), nrow=n, ncol=4)
-		M[,1:2] <- cbind(rep(SAMPLES[spec$sampleidx,1],n), rep(SAMPLES[spec$sampleidx,2],n))
+		sampleidx <- which(SAMPLES[,2] == spec$samplecode)
+		M[,1:2] <- cbind(rep(SAMPLES[sampleidx,1],n), rep(SAMPLES[sampleidx,2],n))
 		M[,3:4] <- PL[,1:2]
 		res$peaklist <<- rbind(res$peaklist, M)
 		res$zones <<- quantParams$zones
 		res$infos <<- rbind(res$infos, spec$fit$infos)
-		specList[[spec$sampleidx]] <<- spec
+		specList[[sampleidx]] <<- spec
 		pkfit <- PROFILE$fitting[PROFILE$fitting$zone %in% quantParams$zones, , drop=F]
         ppm_range <<- c( min(pkfit$ppm1), max(pkfit$ppm2))
 	}

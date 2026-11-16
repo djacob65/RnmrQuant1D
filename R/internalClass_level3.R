@@ -113,7 +113,7 @@ internalClass$set("public", "plot_QC_estimation", function(QCest)
 	Yest = lm(data=df1, Estimated~Real)
 	df1$model <- coef(Yest)[2]*df1$Real + coef(Yest)[1]
 	df1$model2 <- coef(Yest)[2]*df1$Real
-	cat ('Rate =',round(coef(Yest)[2],4), ', Intercept =',round(coef(Yest)[1],4),"\n")
+	cat ('Slope =',round(coef(Yest)[2],4), ', Intercept =',round(coef(Yest)[1],4),"\n")
 	fig1 <- plotly::plot_ly() |>
 		plotly::add_trace(data = df1, x = ~Real, y = ~Estimated, name = "Estimated", type = 'scatter', mode='markers') |>
 		plotly::add_trace(data = df1, x = ~Real, y = ~model, name = "Model", type = 'scatter', mode='lines') |>
