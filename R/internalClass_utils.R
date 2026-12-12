@@ -98,10 +98,11 @@ internalClass$set("private", "get_list_spectrum", function(DIR, samples, sequenc
 			Pstr <- Rnmr1D:::.bruker.get_param(ACQ,"PULPROG",type="string")
 			FREQ <- Rnmr1D:::.bruker.get_param(ACQ,"SFO1")
 			TD <- Rnmr1D:::.bruker.get_param(ACQ,"TD")
-			PULSE <- NULL
+			PULSE <- Pstr
 			if (length(grep('^zg[0-9]{0,2}$',Pstr))) PULSE <- 'zg'
 			if (length(grep('^zgpr',Pstr))) PULSE <- 'zgpr'
 			if (length(grep('^noesy',Pstr))) PULSE <- 'noesy'
+			if (length(grep('^cpmg',Pstr))) PULSE <- 'cpmg'
 			if (is.null(PULSE)) next
 			if (!is.null(sequence) && sequence != PULSE) next
 			cnt <<- cnt + 1
@@ -198,6 +199,36 @@ internalClass$set("private", "get_negRatio", function(spec, ppmrange)
 	(Y0-Ymin)/spec$B
 })
 
+# Peak width estimated on spectrum
+internalClass$set("private", "get_Peak_width", function(spec, ppmrange)
+{
+	iseq <- getseq(spec, c(ppmrange))
+	# Find Ymax
+	Y <- spec$int[iseq]
+	X <- spec$ppm[iseq]
+	i0 <- iseq[1] + which(Y==max(Y)) - 1
+	Ymax <- spec$int[i0]
+    # Determine the two points on either side of the peak where the spectral 
+	# intensity is equal to Ymax/2, for a total of 4 points.
+	v1 <- iseq[1] + which(Y>Ymax/2) -1
+	v2 <- iseq[1] + which(Y<Ymax/2) -1
+	d <- sapply(2:length(v2), function(x) { v2[x] - v2[x-1] })
+	i <- which(d==max(d))
+	M <- NULL
+	M <- rbind(M, c( spec$ppm[v2][i], spec$int[v2][i] ))
+	M <- rbind(M, c( spec$ppm[v1][1], spec$int[v1][1] ))
+	M <- rbind(M, c( spec$ppm[v1][length(v1)], spec$int[v1][length(v1)] ))
+	M <- rbind(M, c( spec$ppm[v2][i+1], spec$int[v2][i+1] ))
+	# Calculate, by linear fitting, the ppm value corresponding exactly 
+	# to an intensity of Ymax/2 on either side of the peak.
+	a1 <- (M[2,2]-M[1,2])/(M[2,1]-M[1,1])
+	X1 <- ((Ymax/2)-M[1,2])/a1 + M[1,1]
+	a2 <- (M[4,2]-M[3,2])/(M[4,1]-M[3,1])
+	X2 <- ((Ymax/2)-M[3,2])/a2 + M[3,1]
+	# The peak width in Hz
+	(X2-X1)*spec$acq$SFO1
+})
+
 internalClass$set("private", "get_TSP_width", function(spec)
 {
 	# Local baseline correction 
@@ -205,12 +236,7 @@ internalClass$set("private", "get_TSP_width", function(spec)
 	iseq <- getseq(spec,c(-0.5,0.5))
 	BLext[iseq] <- Rnmr1D:::.airPLS(spec$int[iseq], lambda=10^9, porder=2)
 	spec$int <- spec$int - BLext
-	# Find the two points for which the spectrum intensity is equal to A/2 knowing that A is the max amplitude of the TSP peak
-	iseq <- getseq(spec,c(-0.05,0.05))
-	n <-  iseq[1] + which(spec$int[iseq]==max(spec$int[iseq])) - 1
-	Vs <- iseq[1] + which(spec$int[iseq]>=spec$int[n]/2) - 1
-	dv <- spec$ppm[ c( Vs[1], Vs[length(Vs)] ) ]
-	round(sum(abs(dv))*spec$acq$SFO1,3)
+	get_Peak_width(spec, c(-0.05,0.05))
 })
 
 # Compute Noise level - based on Bruker algo
